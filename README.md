@@ -2,7 +2,7 @@
 
 Server for KodeoTask, a collaborative task manager. Written in plain Java (no framework): a multithreaded TCP server that speaks HTTP/REST, a UDP server for real-time notifications, and MySQL through JDBC. Front end: [KodeoTask](https://github.com/raymondragonn/KodeoTask).
 
-**Category:** Work · Built at Kodeo
+**Category:** Academic · University course project
 **Status:** Prototype
 **Stack:** Java 17 · Sockets (TCP `ServerSocket`, UDP `DatagramSocket`) · MySQL 8 · JDBC
 
