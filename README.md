@@ -1,164 +1,93 @@
-# KodeoTask Backend - Java Vanilla + MySQL
+# KodeoTask Back End
 
-Backend de KodeoTask implementado con **Java puro** (sin Spring Boot) y conexión directa a **MySQL**.
+Server for KodeoTask, a collaborative task manager. Written in plain Java (no framework): a multithreaded TCP server that speaks HTTP/REST, a UDP server for real-time notifications, and MySQL through JDBC. Front end: [KodeoTask](https://github.com/raymondragonn/KodeoTask).
 
-## Arquitectura
+**Category:** Work · Built at Kodeo
+**Status:** Prototype
+**Stack:** Java 17 · Sockets (TCP `ServerSocket`, UDP `DatagramSocket`) · MySQL 8 · JDBC
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    KodeoTask Backend                         │
-├─────────────────────────────────────────────────────────────┤
-│                                                              │
-│   ┌─────────────────┐         ┌─────────────────┐           │
-│   │  Servidor TCP   │         │  Servidor UDP   │           │
-│   │   Puerto 8081   │         │   Puerto 8082   │           │
-│   │                 │         │                 │           │
-│   │  - REST API     │◄───────►│  - Notif. RT    │           │
-│   │  - Auth         │         │  - Broadcast    │           │
-│   │  - CRUD Tasks   │         │  - Registro     │           │
-│   └────────┬────────┘         └─────────────────┘           │
-│            │                                                 │
-│            ▼                                                 │
-│   ┌─────────────────┐                                       │
-│   │     MySQL       │                                       │
-│   │   (JDBC Puro)   │                                       │
-│   │                 │                                       │
-│   │  - users        │                                       │
-│   │  - tasks        │                                       │
-│   └─────────────────┘                                       │
-│                                                              │
-└─────────────────────────────────────────────────────────────┘
-```
+## Features
 
-## Requisitos
+- REST API over a raw TCP socket, one thread per client (cached thread pool), with CORS headers
+- Register and log in with SHA-256 + salt password hashing and self-issued tokens
+- Task CRUD with status (`PENDING`, `IN_PROGRESS`, `COMPLETED`) and multiple assigned users
+- UDP notifications (`task_created`, `task_updated`, `task_deleted`) to registered users
+- Console TCP and UDP clients (including a broadcast client) to demo the CRUD and notifications
+- Hand-written JSON parser, no external libraries besides the MySQL driver
 
-- **Java 17** o superior
-- **MySQL 8.0** o superior
-
-## Instalación Rápida
-
-### 1. Configurar MySQL
-
-```bash
-# Crear la base de datos
-mysql -u root -p < sql/init.sql
-```
-
-### 2. Configurar credenciales
-
-Editar `src/main/java/com/kodeotask/config/DatabaseConfig.java`:
-
-```java
-private static final String USER = "root";
-private static final String PASSWORD = "tu_contraseña";
-```
-
-### 3. Compilar
-
-```bash
-./compile.sh
-```
-
-### 4. Ejecutar
-
-```bash
-# Terminal 1: Servidor TCP + UDP
-./run-server.sh
-
-# Terminal 2: Cliente TCP
-./run-tcp-client.sh
-
-# Terminal 3: Cliente UDP
-./run-udp-client.sh
-```
-
-## Estructura del Proyecto
+## Architecture
 
 ```
-KodeoTaskBackend/
-├── src/main/java/com/kodeotask/
-│   ├── config/
-│   │   └── DatabaseConfig.java    # Conexión JDBC a MySQL
-│   ├── model/
-│   │   ├── User.java              # Modelo de usuario
-│   │   ├── Task.java              # Modelo de tarea
-│   │   └── TaskStatus.java        # Estados de tarea
-│   ├── dao/
-│   │   ├── UserDAO.java           # Acceso a datos de usuarios
-│   │   └── TaskDAO.java           # Acceso a datos de tareas
-│   ├── service/
-│   │   ├── AuthService.java       # Lógica de autenticación
-│   │   └── TaskService.java       # Lógica de tareas
-│   ├── util/
-│   │   ├── PasswordUtil.java      # Hash de contraseñas (SHA-256)
-│   │   ├── TokenUtil.java         # Generación/validación de tokens
-│   │   └── JsonUtil.java          # Parser JSON simple
-│   ├── server/
-│   │   ├── TCPServer.java         # Servidor TCP (peticiones REST)
-│   │   ├── TCPClientHandler.java  # Handler de clientes TCP
-│   │   └── UDPServer.java         # Servidor UDP (notificaciones)
-│   └── client/
-│       ├── TCPClient.java         # Cliente TCP de prueba
-│       └── UDPClient.java         # Cliente UDP de prueba
-├── sql/
-│   └── init.sql                   # Script de inicialización MySQL
-├── lib/                           # Driver MySQL (se descarga automático)
-├── bin/                           # Clases compiladas
-├── compile.sh                     # Script de compilación
-├── run-server.sh                  # Ejecutar servidor TCP+UDP
-├── run-tcp-client.sh              # Ejecutar cliente TCP
-├── run-udp-client.sh              # Ejecutar cliente UDP
-└── README.md
+┌─────────────────┐         ┌─────────────────┐
+│   TCP server    │         │   UDP server    │
+│   port 8081     │◄───────►│   port 8082     │
+│  REST API, auth │         │  notifications  │
+│  task CRUD      │         │  registration   │
+└────────┬────────┘         └─────────────────┘
+         │
+         ▼
+┌─────────────────┐
+│ MySQL (JDBC)    │
+│ users, tasks    │
+└─────────────────┘
 ```
 
-## API REST (Servidor TCP)
+## Getting started
 
-### Autenticación
+Prerequisites: Java 17+ and MySQL 8+.
 
-| Método | Ruta | Descripción |
+1. Create the database:
+   ```bash
+   mysql -u root -p < sql/init.sql
+   ```
+   `sql/add_task_assignments_table.sql` adds the task assignments table to an existing database.
+2. Set the MySQL user and password in `src/main/java/com/kodeotask/config/DatabaseConfig.java`.
+3. Compile (downloads the MySQL connector into `lib/` if missing):
+   ```bash
+   ./compile.sh
+   ```
+4. Run:
+   ```bash
+   ./run-server.sh [tcpPort] [udpPort]                # TCP + UDP server (8081 / 8082)
+   ./run-tcp-client.sh [host] [port]                  # console TCP client
+   ./run-udp-client.sh                                # console UDP client
+   ./run-udp-broadcast-client.sh [host] [udp] [tcp]   # registers users and listens to all notifications
+   ./run-udp-server.sh [udpPort]                      # UDP server only
+   ```
+
+## API (TCP server)
+
+| Method | Path | Description |
 |--------|------|-------------|
-| POST | `/api/auth/register` | Registrar usuario |
-| POST | `/api/auth/login` | Iniciar sesión |
+| POST | `/api/auth/register` | Register |
+| POST | `/api/auth/login` | Log in |
+| GET | `/api/users` | List users (token required) |
+| GET | `/api/tasks` | List the user's tasks |
+| GET | `/api/tasks/{id}` | Get a task |
+| POST | `/api/tasks` | Create a task |
+| PUT | `/api/tasks/{id}` | Update a task |
+| DELETE | `/api/tasks/{id}` | Delete a task |
 
-### Tareas (requieren token)
+Task routes require `Authorization: Bearer <token>`.
 
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | `/api/tasks` | Listar tareas del usuario |
-| GET | `/api/tasks/{id}` | Obtener tarea específica |
-| POST | `/api/tasks` | Crear tarea |
-| PUT | `/api/tasks/{id}` | Actualizar tarea |
-| DELETE | `/api/tasks/{id}` | Eliminar tarea |
+### UDP protocol
 
-## Protocolo UDP
-
-| Comando | Descripción |
+| Command | Description |
 |---------|-------------|
-| `REGISTER:userId` | Registrar para notificaciones |
-| `UNREGISTER:userId` | Desregistrar |
-| `PING` | Verificar conexión |
+| `REGISTER:userId` | Subscribe to notifications |
+| `UNREGISTER:userId` | Unsubscribe |
+| `PING` | Check the connection |
 
-### Tipos de notificaciones
-- `task_created` - Nueva tarea
-- `task_updated` - Tarea actualizada
-- `task_deleted` - Tarea eliminada
+## Project structure
 
-## Flujo de Prueba
-
-1. **Iniciar servidor:** `./run-server.sh`
-2. **Iniciar cliente UDP:** `./run-udp-client.sh` → Registrar con ID de usuario
-3. **Iniciar cliente TCP:** `./run-tcp-client.sh` → Login y crear tareas
-4. **Ver notificaciones** en el cliente UDP cuando se crean/modifican tareas
-
-## Tecnologías
-
-| Componente | Tecnología |
-|------------|-----------|
-| Framework | **Ninguno** - Java puro |
-| Base de datos | **MySQL** con JDBC directo |
-| JSON | Parser manual (sin Jackson) |
-| Tokens | Implementación propia |
-| Hash passwords | SHA-256 + salt |
-| Servidor TCP | `ServerSocket` |
-| Servidor UDP | `DatagramSocket` |
-
+```
+src/main/java/com/kodeotask/
+  config/    DatabaseConfig (JDBC connection)
+  model/     User, Task, TaskStatus
+  dao/       UserDAO, TaskDAO
+  service/   AuthService, TaskService
+  util/      PasswordUtil, TokenUtil, JsonUtil
+  server/    TCPServer, TCPClientHandler, UDPServer
+  client/    TCPClient, UDPClient, UDPBroadcastClient
+sql/         init.sql and migrations
+```
